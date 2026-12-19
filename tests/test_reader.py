@@ -245,21 +245,33 @@ def test_cli_options_and_localhost_binding(library: Library, monkeypatch: pytest
             pass
 
     def run(server, sockets):
-        calls.append((server.config.host, server.config.port))
+        calls.append(
+            (
+                server.config.host,
+                server.config.port,
+                server.config.access_log,
+                server.config.log_level,
+            )
+        )
 
     monkeypatch.setattr("mdreader.cli.socket.socket", lambda *args: Listener())
     monkeypatch.setattr("uvicorn.Server.run", run)
     monkeypatch.setattr("webbrowser.open", lambda url: pytest.fail("browser opened"))
     result = runner.invoke(app, [str(library.root), "--port", "9876", "--no-browser"])
     assert result.exit_code == 0, result.output
-    assert calls == [("127.0.0.1", 9876)]
+    assert calls == [("127.0.0.1", 9876, False, "warning")]
     assert addresses == [("127.0.0.1", 9876)]
     calls.clear()
     addresses.clear()
     result = runner.invoke(app, [str(library.root), "--no-browser"])
     assert result.exit_code == 0, result.output
-    assert calls == [("127.0.0.1", 8765)]
+    assert calls == [("127.0.0.1", 8765, False, "warning")]
     assert addresses == [("127.0.0.1", 8765)]
+    calls.clear()
+    addresses.clear()
+    result = runner.invoke(app, [str(library.root), "--no-browser", "--verbose"])
+    assert result.exit_code == 0, result.output
+    assert calls == [("127.0.0.1", 8765, True, "info")]
 
 
 def test_occupied_port(library: Library) -> None:

@@ -22,13 +22,22 @@ def main(
     path: Annotated[list[Path], typer.Argument(help="Markdown files or directories to browse.")],
     port: Annotated[int, typer.Option(min=1, max=65535, help="Local server port.")] = 8765,
     no_browser: Annotated[bool, typer.Option(help="Do not open a browser.")] = False,
+    verbose: Annotated[bool, typer.Option(help="Show server startup and access logs.")] = False,
 ) -> None:
     """Browse Markdown files in a local web browser."""
     try:
         libraries = [Library.open(item) for item in path]
     except ValueError as exc:
         raise typer.BadParameter(str(exc), param_hint="PATH") from exc
-    server = uvicorn.Server(uvicorn.Config(create_app(libraries), host="127.0.0.1", port=port))
+    server = uvicorn.Server(
+        uvicorn.Config(
+            create_app(libraries),
+            host="127.0.0.1",
+            port=port,
+            access_log=verbose,
+            log_level="info" if verbose else "warning",
+        )
+    )
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         try:
             if os.name != "nt":

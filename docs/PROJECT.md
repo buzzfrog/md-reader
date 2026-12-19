@@ -76,7 +76,11 @@ Support the following commands:
 
    mdreader . --no-browser
 
-6. Display help:
+6. Enable server startup and access logs:
+
+   mdreader . --verbose
+
+7. Display help:
 
    mdreader --help
 

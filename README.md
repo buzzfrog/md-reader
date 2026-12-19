@@ -31,6 +31,7 @@ mdreader .
 mdreader ~/project-a ~/project-b
 mdreader . --port 9000
 mdreader . --no-browser
+mdreader . --verbose
 mdreader --help
 ```
 
@@ -43,6 +44,8 @@ current document's headings. Provide multiple paths to select between
 repositories using the sidebar. Each path is a separate root, and search,
 links, and images stay within the selected root. Files and the current
 document refresh every two seconds while the tab is visible.
+Server startup and HTTP access logs are hidden by default. Use `--verbose` to
+display them.
 
 Search scans the text of all Markdown files within the selected root. Enter a
 case-insensitive phrase and select a matching line to open its document.
