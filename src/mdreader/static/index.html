@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Markdown Reader</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/api/highlight.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header><strong>Markdown Reader</strong><button id="theme" type="button" aria-pressed="false">Toggle theme</button></header>
+  <div class="layout">
+    <aside>
+      <label id="library-label" for="library" hidden>Repository</label>
+      <select id="library" hidden></select>
+      <form id="search-form" role="search">
+        <label for="search">Search Markdown</label>
+        <div class="search-controls"><input id="search" type="search" maxlength="500"><button type="submit">Search</button></div>
+      </form>
+      <p id="search-status" role="status"></p>
+      <nav id="search-results" aria-label="Search results"></nav>
+      <h2>Files</h2><nav id="files" aria-label="Markdown files"></nav>
+      <h2>On this page</h2><nav id="toc" aria-label="Table of contents"></nav>
+    </aside>
+    <main><p id="status" role="status">Loading...</p><p id="notice" role="status"></p><p id="theme-notice" role="status"></p><article id="content" class="syntax"></article></main>
+  </div>
+</body>
+</html>

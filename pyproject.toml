@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mdreader"
+version = "0.1.0"
+description = "Read local Markdown files in your browser"
+requires-python = ">=3.14"
+dependencies = [
+    "typer>=0.15",
+    "fastapi>=0.115",
+    "uvicorn>=0.34",
+    "markdown-it-py>=3",
+    "mdit-py-plugins>=0.4",
+    "bleach>=6",
+    "pygments>=2.19",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "httpx>=0.28"]
+mcp = ["mcp>=1.9,<2"]
+
+[project.scripts]
+mdreader = "mdreader.cli:app"
+mdreader-mcp = "mdreader.mcp_server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+mdreader = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
