@@ -112,8 +112,8 @@ localhost binding checks. Ruff and JavaScript syntax checks pass.
 The installed CLI served a directory and a single file from outside the
 project directory. Browser checks covered sidebar and relative-link
 navigation, image loading, and the theme control. Automatic browser launch
-was not exercised; the smoke tests used `--no-browser`. The current test
-dependencies emit a Starlette deprecation warning about `httpx`.
+was not exercised; the smoke tests used `--no-browser`. The test dependencies
+use `httpx2`, avoiding the Starlette deprecation warning about legacy `httpx`.
 
 The reader does not support SVG images or non-Markdown relative file links.
 Avoid concurrent untrusted modifications to the selected root while serving.
@@ -131,7 +131,7 @@ The 12 pytest tests pass, including search isolation, unreadable files, live
 file changes, and heading IDs. Ruff and JavaScript syntax checks pass.
 Browser checks covered live document and file-list updates, table of contents,
 search navigation, syntax colors, theme persistence, and focus retention during
-unchanged refreshes. The existing Starlette `httpx` deprecation warning remains.
+unchanged refreshes. No Starlette `httpx` deprecation warning remains.
 
 ## Phase 3 status
 
@@ -147,5 +147,5 @@ launch after startup using a mocked browser and server; an actual browser launch
 has not been exercised. Browser checks verified root switching, relative
 navigation, valid and invalid diagrams, and sandbox restrictions on parent
 access and network requests. The distribution includes the Mermaid bundle and
-license. Ruff and JavaScript syntax checks pass. The existing Starlette `httpx`
-deprecation warning remains.
+license. Ruff and JavaScript syntax checks pass. No Starlette `httpx` deprecation
+warning remains.
