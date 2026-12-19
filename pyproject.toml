@@ -31,5 +31,13 @@ where = ["src"]
 [tool.setuptools.package-data]
 mdreader = ["static/*"]
 
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "README.md" },
+    { file = "src/mdreader/**/*.py" },
+    { file = "src/mdreader/static/*" },
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

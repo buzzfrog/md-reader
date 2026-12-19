@@ -14,6 +14,9 @@ From the project directory, install the CLI with uv:
 uv tool install .
 ```
 
+After changing the source, run `uv tool install --force .` again, then restart
+any running `mdreader` process and reload the browser tab.
+
 For development, create a virtual environment and install the project:
 
 ```bash
@@ -47,11 +50,10 @@ document refresh every two seconds while the tab is visible.
 Server startup and HTTP access logs are hidden by default. Use `--verbose` to
 display them.
 
-Search scans the text of all Markdown files within the selected root. Enter a
-case-insensitive phrase and select a matching line to open its document.
-Search results update as files change. Unreadable files are reported.
-Markdown files inside dot-prefixed directories and `node_modules` directories
-are omitted from the file list and search.
+The sidebar search filters Markdown filenames, ignoring case, as you type. It
+does not search document contents or directory names. The file list updates as
+files change. Markdown files inside dot-prefixed directories and `node_modules`
+directories are omitted from the file list.
 The theme button saves your light or dark preference in browser storage for
 the current server origin, including its port.
 
@@ -88,9 +90,9 @@ diagram links and callbacks are not supported.
 
 Only Markdown links are navigated inside the reader; other relative file
 links and SVG images are not served. Markdown files must be UTF-8 encoded.
-Search matches literal text within individual source lines, not across lines;
-results open the document rather than scrolling to a particular line.
-Refresh and search scan files on demand, so large directories may be slow.
+The MCP `search_documents` tool searches literal text within individual
+source lines, not across lines. Refresh scans files on demand, so large
+directories may be slow.
 
 ## Development
 

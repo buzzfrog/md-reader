@@ -6,20 +6,20 @@ const themeNotice = document.getElementById("theme-notice");
 const toc = document.getElementById("toc");
 const search = document.getElementById("search");
 const searchStatus = document.getElementById("search-status");
-const searchResults = document.getElementById("search-results");
 const theme = document.getElementById("theme");
 const librarySelect = document.getElementById("library");
+const headerDocument = document.getElementById("header-document");
+const menu = document.getElementById("menu");
 let libraries = [];
 let currentRoot = "0";
 let initial;
 let currentPath;
 let currentHtml;
 let navigation = 0;
-let searchRequest = 0;
 let activeQuery = "";
+let currentFiles = [];
 let refreshRunning = false;
 let fileSignature;
-let resultSignature;
 
 function documentUrl(path) {
   const params = new URLSearchParams({file: path});
@@ -28,11 +28,16 @@ function documentUrl(path) {
 }
 
 function renderFiles(paths) {
-  const signature = JSON.stringify([currentRoot, paths]);
+  currentFiles = paths;
+  const signature = JSON.stringify([currentRoot, paths, activeQuery]);
   if (signature === fileSignature) return;
   fileSignature = signature;
   files.replaceChildren();
-  for (const path of paths) {
+  const matches = paths.filter((path) =>
+    path.slice(path.lastIndexOf("/") + 1).toLowerCase().includes(activeQuery)
+  );
+  searchStatus.textContent = activeQuery ? `${matches.length} matching files.` : "";
+  for (const path of matches) {
     const link = document.createElement("a");
     link.href = documentUrl(path);
     link.dataset.path = path;
@@ -97,10 +102,7 @@ async function loadDocument({poll = false} = {}) {
   const request = poll ? navigation : ++navigation;
   if (rootChanged) {
     fileSignature = undefined;
-    resultSignature = undefined;
-    ++searchRequest;
-    searchResults.replaceChildren();
-    searchStatus.textContent = "";
+    renderFiles([]);
     refresh();
   }
   if (!poll) {
@@ -124,6 +126,7 @@ async function loadDocument({poll = false} = {}) {
     }
     status.textContent = "";
     document.title = `${path} - Markdown Reader`;
+    headerDocument.textContent = path;
     for (const link of files.querySelectorAll("a")) {
       link.classList.toggle("active", link.dataset.path === path);
     }
@@ -134,43 +137,6 @@ async function loadDocument({poll = false} = {}) {
   } catch (error) {
     if (request !== navigation || path !== currentPath || selectedRoot !== currentRoot) return;
     status.textContent = error.message;
-  }
-}
-
-async function runSearch(query) {
-  const request = ++searchRequest;
-  const root = currentRoot;
-  if (!query) {
-    searchResults.replaceChildren();
-    resultSignature = undefined;
-    searchStatus.textContent = "";
-    return;
-  }
-  try {
-    const response = await fetch(`/api/search?${new URLSearchParams({q: query, root})}`);
-    if (!response.ok) throw new Error(`Search failed (${response.status}).`);
-    const data = await response.json();
-    if (request !== searchRequest || root !== currentRoot) return;
-    const signature = JSON.stringify(data.results);
-    if (signature !== resultSignature) {
-      resultSignature = signature;
-      searchResults.replaceChildren();
-      for (const result of data.results) {
-        const link = document.createElement("a");
-        link.href = documentUrl(result.path);
-        link.textContent = `${result.path}:${result.line}`;
-        const excerpt = document.createElement("small");
-        excerpt.textContent = result.text;
-        link.append(excerpt);
-        searchResults.append(link);
-      }
-    }
-    searchStatus.textContent = `${data.results.length} matching lines.`;
-    if (data.errors.length) {
-      searchStatus.textContent += ` Could not read: ${data.errors.join(", ")}.`;
-    }
-  } catch (error) {
-    if (request === searchRequest) searchStatus.textContent = error.message;
   }
 }
 
@@ -185,7 +151,6 @@ async function refresh() {
     if (root !== currentRoot) return;
     renderFiles(data.files);
     await loadDocument({poll: true});
-    if (activeQuery) await runSearch(activeQuery);
     notice.textContent = "";
   } catch (error) {
     notice.textContent = error.message;
@@ -219,6 +184,8 @@ async function start() {
 function setTheme(dark) {
   document.body.classList.toggle("dark", dark);
   theme.setAttribute("aria-pressed", String(dark));
+  const label = theme.querySelector(".theme-label");
+  if (label) label.textContent = dark ? "Light" : "Dark";
 }
 
 try {
@@ -235,16 +202,27 @@ theme.addEventListener("click", () => {
     themeNotice.textContent = `Theme preference could not be saved: ${error.message}`;
   }
 });
+menu.addEventListener("click", () => {
+  const open = document.body.classList.toggle("sidebar-open");
+  menu.setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("click", (event) => {
+  if (window.innerWidth > 700 || !document.body.classList.contains("sidebar-open")) return;
+  if (!event.target.closest("#sidebar") && !event.target.closest("#menu")) {
+    document.body.classList.remove("sidebar-open");
+    menu.setAttribute("aria-expanded", "false");
+  }
+});
 librarySelect.addEventListener("change", () => {
   const params = new URLSearchParams();
   if (librarySelect.value !== "0") params.set("root", librarySelect.value);
   history.pushState(null, "", params.size ? `/?${params}` : "/");
   loadDocument();
 });
-document.getElementById("search-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  activeQuery = search.value.trim();
-  runSearch(activeQuery);
+document.getElementById("search-form").addEventListener("submit", (event) => event.preventDefault());
+search.addEventListener("input", () => {
+  activeQuery = search.value.trim().toLowerCase();
+  renderFiles(currentFiles);
 });
 document.addEventListener("click", (event) => {
   const link = event.target.closest("a");
