@@ -8,6 +8,11 @@ MARKDOWN_EXTENSIONS = {".md", ".markdown"}
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp", ".ico"}
 
 
+def is_excluded_directory(name: str) -> bool:
+    """Return whether a directory should be excluded from discovery."""
+    return name.startswith(".") or name.casefold() == "node_modules"
+
+
 @dataclass(frozen=True)
 class Library:
     """A selected directory and its initial document."""
@@ -39,6 +44,8 @@ class Library:
         relative = PurePosixPath(name)
         if not name or relative.is_absolute() or ".." in relative.parts or "\\" in name:
             raise ValueError("Invalid relative path.")
+        if any(is_excluded_directory(part) for part in relative.parts[:-1]):
+            raise ValueError("Invalid relative path.")
         try:
             path = self.root.joinpath(*relative.parts).resolve(strict=True)
         except (OSError, RuntimeError) as exc:
@@ -52,16 +59,21 @@ class Library:
 
 def discover(root: Path) -> list[str]:
     """Return sorted, root-confined Markdown paths."""
+    if is_excluded_directory(root.name):
+        return []
     files = []
-    for candidate in root.rglob("*"):
-        if candidate.suffix.lower() not in MARKDOWN_EXTENSIONS:
-            continue
-        try:
-            resolved = candidate.resolve(strict=True)
-            if resolved.is_relative_to(root) and resolved.is_file():
-                files.append(candidate.relative_to(root).as_posix())
-        except (OSError, RuntimeError):
-            continue
+    for directory, dirnames, filenames in root.walk(follow_symlinks=False):
+        dirnames[:] = [name for name in dirnames if not is_excluded_directory(name)]
+        for filename in filenames:
+            candidate = directory / filename
+            if candidate.suffix.lower() not in MARKDOWN_EXTENSIONS:
+                continue
+            try:
+                resolved = candidate.resolve(strict=True)
+                if resolved.is_relative_to(root) and resolved.is_file():
+                    files.append(candidate.relative_to(root).as_posix())
+            except (OSError, RuntimeError):
+                continue
     return sorted(files, key=lambda name: (name.casefold(), name))
 
 

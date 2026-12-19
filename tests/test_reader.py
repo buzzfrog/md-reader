@@ -1,7 +1,13 @@
 """Tests for the local Markdown reader."""
 
+import http.client
+import os
+import signal
 import socket
+import subprocess
+import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -31,6 +37,21 @@ def test_discovery_and_selection(library: Library, monkeypatch: pytest.MonkeyPat
     assert Library.open(Path("guide/intro.md")).initial == "intro.md"
     assert Library.open(library.root / "guide").initial == "intro.md"
     assert discover(library.root) == ["guide/intro.md", "README.md"]
+
+
+def test_discovery_excludes_node_modules_and_dot_folders(library: Library) -> None:
+    (library.root / "node_modules").mkdir()
+    (library.root / "node_modules" / "package.md").write_text("# Package", encoding="utf-8")
+    (library.root / ".hidden").mkdir()
+    (library.root / ".hidden" / "secret.md").write_text("# Secret", encoding="utf-8")
+    (library.root / "guide" / ".cache").mkdir()
+    (library.root / "guide" / ".cache" / "cached.md").write_text("# Cached", encoding="utf-8")
+
+    assert discover(library.root) == ["guide/intro.md", "README.md"]
+    with pytest.raises(ValueError):
+        library.resolve("node_modules/package.md", MARKDOWN_EXTENSIONS)
+    with pytest.raises(ValueError):
+        library.resolve(".hidden/secret.md", MARKDOWN_EXTENSIONS)
 
 
 def test_invalid_sources(tmp_path: Path) -> None:
@@ -214,6 +235,9 @@ def test_cli_options_and_localhost_binding(library: Library, monkeypatch: pytest
         def __exit__(self, *args):
             pass
 
+        def setsockopt(self, *args):
+            pass
+
         def bind(self, address):
             addresses.append(address)
 
@@ -240,12 +264,62 @@ def test_cli_options_and_localhost_binding(library: Library, monkeypatch: pytest
 
 def test_occupied_port(library: Library) -> None:
     with socket.socket() as sock:
+        if os.name != "nt":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind(("127.0.0.1", 0))
         sock.listen()
         port = sock.getsockname()[1]
         result = CliRunner().invoke(app, [str(library.root), "--port", str(port), "--no-browser"])
     assert result.exit_code != 0
     assert "Cannot start server" in result.output
+
+
+@pytest.mark.skipif(os.name == "nt", reason="SIGINT subprocess shutdown requires POSIX")
+def test_restart_after_shutdown_with_keep_alive(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+
+    process = subprocess.Popen(
+        [
+            sys.executable, "-c", "from mdreader.cli import app; app()",
+            str(library.root), "--port", str(port), "--no-browser",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=1)
+    try:
+        deadline = time.monotonic() + 10
+        while True:
+            assert process.poll() is None, "Server exited before accepting connections"
+            try:
+                connection.request("GET", "/")
+                break
+            except OSError:
+                connection.close()
+                if time.monotonic() >= deadline:
+                    pytest.fail("Server did not start")
+                time.sleep(0.05)
+
+        response = connection.getresponse()
+        assert response.status == 200
+        assert not response.will_close
+        response.read()
+        process.send_signal(signal.SIGINT)
+        process.wait(timeout=10)
+        connection.close()
+
+        monkeypatch.setattr("uvicorn.Server.run", lambda server, sockets: None)
+        result = CliRunner().invoke(app, [str(library.root), "--port", str(port), "--no-browser"])
+        assert result.exit_code == 0, result.output
+    finally:
+        connection.close()
+        if process.poll() is None:
+            process.kill()
+            process.wait()
 
 
 def test_cli_opens_browser_after_server_starts(library: Library, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -257,6 +331,9 @@ def test_cli_opens_browser_after_server_starts(library: Library, monkeypatch: py
             return self
 
         def __exit__(self, *args):
+            pass
+
+        def setsockopt(self, *args):
             pass
 
         def bind(self, address):

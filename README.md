@@ -47,6 +47,8 @@ document refresh every two seconds while the tab is visible.
 Search scans the text of all Markdown files within the selected root. Enter a
 case-insensitive phrase and select a matching line to open its document.
 Search results update as files change. Unreadable files are reported.
+Markdown files inside dot-prefixed directories and `node_modules` directories
+are omitted from the file list and search.
 The theme button saves your light or dark preference in browser storage for
 the current server origin, including its port.
 

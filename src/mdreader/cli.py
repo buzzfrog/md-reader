@@ -1,5 +1,6 @@
 """Command-line entry point for the Markdown reader."""
 
+import os
 import socket
 import threading
 import time
@@ -30,6 +31,8 @@ def main(
     server = uvicorn.Server(uvicorn.Config(create_app(libraries), host="127.0.0.1", port=port))
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         try:
+            if os.name != "nt":
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             listener.bind(("127.0.0.1", port))
             listener.listen(128)
         except OSError as exc:
