@@ -10,6 +10,11 @@ const theme = document.getElementById("theme");
 const librarySelect = document.getElementById("library");
 const headerDocument = document.getElementById("header-document");
 const menu = document.getElementById("menu");
+const textSmaller = document.getElementById("text-smaller");
+const textLarger = document.getElementById("text-larger");
+const readingWidth = document.getElementById("reading-width");
+const collapseAll = document.getElementById("collapse-all");
+const expandAll = document.getElementById("expand-all");
 let libraries = [];
 let currentRoot = "0";
 let initial;
@@ -20,6 +25,16 @@ let activeQuery = "";
 let currentFiles = [];
 let refreshRunning = false;
 let fileSignature;
+let readerFontSize = 15;
+const collapsedHeadings = new Set();
+
+function setReaderFontSize(size) {
+  readerFontSize = Math.min(22, Math.max(14, size));
+  content.style.fontSize = `${readerFontSize}px`;
+  textSmaller.disabled = readerFontSize === 14;
+  textLarger.disabled = readerFontSize === 22;
+}
+setReaderFontSize(readerFontSize);
 
 function documentUrl(path) {
   const params = new URLSearchParams({file: path});
@@ -58,6 +73,76 @@ function renderToc() {
   }
 }
 
+function updateSection(section, collapsed) {
+  const heading = section.firstElementChild;
+  const button = heading.querySelector(".section-toggle");
+  const sectionContent = section.querySelector(":scope > .reader-section-content");
+  const headingId = button.dataset.headingId;
+  sectionContent.hidden = collapsed;
+  button.setAttribute("aria-expanded", String(!collapsed));
+  button.setAttribute("aria-label", `${collapsed ? "Expand" : "Collapse"} section: ${button.dataset.headingTitle}`);
+  if (collapsed) collapsedHeadings.add(headingId);
+  else collapsedHeadings.delete(headingId);
+}
+
+function makeSectionsCollapsible() {
+  const nodes = [...content.childNodes];
+  const root = document.createDocumentFragment();
+  const stack = [];
+  let sectionIndex = 0;
+  const reservedIds = new Set(
+    [...content.querySelectorAll("[id]")].map((element) => element.id)
+  );
+  const nextSectionId = () => {
+    let id;
+    do {
+      id = `mdreader-section-${sectionIndex++}`;
+    } while (reservedIds.has(id));
+    reservedIds.add(id);
+    return id;
+  };
+
+  content.replaceChildren();
+  for (const node of nodes) {
+    const isHeading = node.nodeType === Node.ELEMENT_NODE && /^H[1-6]$/.test(node.tagName);
+    const level = isHeading ? Number(node.tagName.slice(1)) : 0;
+    while (stack.length && level && stack.at(-1).level >= level) stack.pop();
+    const parent = stack.at(-1)?.content || root;
+
+    if (!isHeading) {
+      parent.append(node);
+      continue;
+    }
+
+    const heading = node;
+    const section = document.createElement("section");
+    section.className = "reader-section";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "section-toggle";
+    button.dataset.headingId = heading.id;
+    button.dataset.headingTitle = heading.textContent;
+    button.setAttribute("aria-expanded", "true");
+    button.setAttribute("aria-label", `Collapse section: ${heading.textContent}`);
+    button.setAttribute("aria-controls", nextSectionId());
+    button.innerHTML = '<span aria-hidden="true"></span>';
+    heading.append(button);
+
+    const sectionContent = document.createElement("div");
+    sectionContent.className = "reader-section-content";
+    sectionContent.id = button.getAttribute("aria-controls");
+    section.append(heading, sectionContent);
+    parent.append(section);
+    stack.push({level, content: sectionContent});
+
+    if (collapsedHeadings.has(heading.id)) updateSection(section, true);
+  }
+  content.append(root);
+  const hasSections = content.querySelector(".section-toggle") !== null;
+  collapseAll.disabled = !hasSections;
+  expandAll.disabled = !hasSections;
+}
+
 function renderDiagrams() {
   for (const code of content.querySelectorAll("pre > code.language-mermaid")) {
     const frame = document.createElement("iframe");
@@ -82,8 +167,16 @@ window.addEventListener("message", (event) => {
 
 function scrollToHeading() {
   const id = decodeURIComponent(location.hash.slice(1));
-  [...content.querySelectorAll("h1, h2, h3, h4, h5, h6")]
-    .find((heading) => heading.id === id)?.scrollIntoView();
+  const heading = [...content.querySelectorAll("h1, h2, h3, h4, h5, h6")]
+    .find((item) => item.id === id);
+  if (!heading) return;
+
+  let section = heading.closest(".reader-section");
+  while (section) {
+    updateSection(section, false);
+    section = section.parentElement.closest(".reader-section");
+  }
+  heading.scrollIntoView();
 }
 
 async function loadDocument({poll = false} = {}) {
@@ -108,6 +201,7 @@ async function loadDocument({poll = false} = {}) {
   if (!poll) {
     currentPath = path;
     currentHtml = undefined;
+    collapsedHeadings.clear();
     status.textContent = "Loading...";
     content.replaceChildren();
     toc.replaceChildren();
@@ -121,6 +215,7 @@ async function loadDocument({poll = false} = {}) {
     if (changed) {
       content.innerHTML = data.html;
       currentHtml = data.html;
+      makeSectionsCollapsible();
       renderToc();
       renderDiagrams();
     }
@@ -201,6 +296,29 @@ theme.addEventListener("click", () => {
   } catch (error) {
     themeNotice.textContent = `Theme preference could not be saved: ${error.message}`;
   }
+});
+textSmaller.addEventListener("click", () => {
+  setReaderFontSize(readerFontSize - 1);
+});
+textLarger.addEventListener("click", () => {
+  setReaderFontSize(readerFontSize + 1);
+});
+readingWidth.addEventListener("click", () => {
+  const wide = document.body.classList.toggle("wide-reading");
+  readingWidth.setAttribute("aria-pressed", String(wide));
+  readingWidth.textContent = wide ? "Narrower" : "Wider";
+});
+collapseAll.addEventListener("click", () => {
+  for (const section of content.querySelectorAll(".reader-section")) updateSection(section, true);
+});
+expandAll.addEventListener("click", () => {
+  for (const section of content.querySelectorAll(".reader-section")) updateSection(section, false);
+});
+content.addEventListener("click", (event) => {
+  const button = event.target.closest(".section-toggle");
+  if (!button) return;
+  const section = button.closest(".reader-section");
+  updateSection(section, button.getAttribute("aria-expanded") === "true");
 });
 menu.addEventListener("click", () => {
   const open = document.body.classList.toggle("sidebar-open");

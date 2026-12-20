@@ -54,6 +54,11 @@ The sidebar search filters Markdown filenames, ignoring case, as you type. It
 does not search document contents or directory names. The file list updates as
 files change. Markdown files inside dot-prefixed directories and `node_modules`
 directories are omitted from the file list.
+
+Use the reading controls above a document to adjust text size and width, or
+collapse and expand sections from their headings or with the all-sections
+buttons. Selecting a heading from the page outline expands its section as
+needed. The page outline remains available in the sidebar for quick navigation.
 The theme button saves your light or dark preference in browser storage for
 the current server origin, including its port.
 
