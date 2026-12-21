@@ -390,7 +390,9 @@ def test_browser_launcher_suppresses_child_errors(
     assert capfd.readouterr().err == ""
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Uses a POSIX browser launcher")
+@pytest.mark.skipif(
+    os.name == "nt" or sys.platform == "darwin", reason="Requires gio browser discovery"
+)
 def test_background_gio_errors_are_suppressed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
