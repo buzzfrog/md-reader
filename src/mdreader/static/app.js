@@ -91,7 +91,13 @@ narrowScreen.addEventListener("change", () => {
   renderPanes();
 });
 for (const [name, pane] of Object.entries(panes)) {
-  pane.button.addEventListener("click", () => setPane(name, !paneStates[paneLayout][name]));
+  pane.button.addEventListener("click", (event) => {
+    const open = !paneStates[paneLayout][name];
+    setPane(name, open);
+    if (name === "outline" && open && event.detail === 0) {
+      pane.element.querySelector("a[href]")?.focus();
+    }
+  });
 }
 
 function setReaderFontSize(size) {
