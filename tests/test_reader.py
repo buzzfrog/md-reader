@@ -443,6 +443,23 @@ def test_cli_browser_failure_reports_url(library: Library, monkeypatch: pytest.M
     monkeypatch.setattr("mdreader.cli.launch_browser", launch)
     monkeypatch.setattr("mdreader.cli.typer.echo", report)
     monkeypatch.setattr("uvicorn.Server.run", run)
+    class Listener:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def setsockopt(self, *args):
+            pass
+
+        def bind(self, address):
+            pass
+
+        def listen(self, backlog):
+            pass
+
+    monkeypatch.setattr("mdreader.cli.socket.socket", lambda *args: Listener())
     result = CliRunner().invoke(app, [str(library.root)])
     assert result.exit_code == 0, result.output
     assert "Could not open browser; visit http://127.0.0.1:8765/" in result.output
