@@ -24,6 +24,7 @@ def launch_browser(url: str) -> bool:
         result = subprocess.run(
             [
                 sys.executable,
+                "-I",
                 "-c",
                 "import sys, webbrowser; sys.exit(0 if webbrowser.open(sys.argv[1]) else 1)",
                 url,
