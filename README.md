@@ -55,6 +55,9 @@ Files and the current document refresh every two seconds while the tab is visibl
 Server startup and HTTP access logs are hidden by default. Use `--verbose` to
 display them.
 
+The startup message includes the local URL; open it manually if the browser
+does not launch. Some desktop launchers cannot reliably report launch failures.
+
 The file pane search filters Markdown filenames, ignoring case, as you type. It
 does not search document contents or directory names. The file list updates as
 files change. Markdown files inside dot-prefixed directories and `node_modules`

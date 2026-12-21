@@ -11,10 +11,11 @@ import time
 from pathlib import Path
 
 import pytest
+import typer
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from mdreader.cli import app
+from mdreader.cli import app, launch_browser
 from mdreader.files import IMAGE_EXTENSIONS, MARKDOWN_EXTENSIONS, Library, discover
 from mdreader.renderer import render
 from mdreader.server import create_app
@@ -256,7 +257,7 @@ def test_cli_options_and_localhost_binding(library: Library, monkeypatch: pytest
 
     monkeypatch.setattr("mdreader.cli.socket.socket", lambda *args: Listener())
     monkeypatch.setattr("uvicorn.Server.run", run)
-    monkeypatch.setattr("webbrowser.open", lambda url: pytest.fail("browser opened"))
+    monkeypatch.setattr("mdreader.cli.launch_browser", lambda url: pytest.fail("browser opened"))
     result = runner.invoke(app, [str(library.root), "--port", "9876", "--no-browser"])
     assert result.exit_code == 0, result.output
     assert calls == [("127.0.0.1", 9876, False, "warning")]
@@ -365,11 +366,84 @@ def test_cli_opens_browser_after_server_starts(library: Library, monkeypatch: py
         assert opened.wait(timeout=3)
 
     monkeypatch.setattr("mdreader.cli.socket.socket", lambda *args: Listener())
-    monkeypatch.setattr("webbrowser.open", open_browser)
+    monkeypatch.setattr("mdreader.cli.launch_browser", open_browser)
     monkeypatch.setattr("uvicorn.Server.run", run)
     result = CliRunner().invoke(app, [str(library.root)])
     assert result.exit_code == 0, result.output
     assert urls == ["http://127.0.0.1:8765/"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Uses a POSIX browser launcher")
+@pytest.mark.parametrize("exit_code", [0, 1])
+def test_browser_launcher_suppresses_child_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str], exit_code: int
+) -> None:
+    browser = tmp_path / "browser"
+    browser.write_text(f"#!/bin/sh\nprintf 'gio: Operation not supported\\n' >&2\nexit {exit_code}\n")
+    browser.chmod(0o755)
+    monkeypatch.setenv("BROWSER", str(browser))
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.delenv("TERM", raising=False)
+
+    assert launch_browser("http://127.0.0.1:8765/") is (exit_code == 0)
+    assert capfd.readouterr().err == ""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Uses a POSIX browser launcher")
+def test_background_gio_errors_are_suppressed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    marker = tmp_path / "finished"
+    browser = tmp_path / "gio"
+    browser.write_text(
+        '#!/bin/sh\nprintf "gio: Operation not supported\\n" >&2\nprintf done > "$MARKER"\nexit 1\n'
+    )
+    browser.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setenv("DISPLAY", ":test")
+    monkeypatch.setenv("MARKER", str(marker))
+    monkeypatch.delenv("BROWSER", raising=False)
+    monkeypatch.delenv("TERM", raising=False)
+
+    launch_browser("http://127.0.0.1:8765/")
+    deadline = time.monotonic() + 3
+    while not marker.exists() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert marker.exists()
+    assert capfd.readouterr().err == ""
+
+
+def test_browser_launcher_reports_process_start_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*args, **kwargs):
+        raise OSError("cannot start launcher")
+
+    monkeypatch.setattr("mdreader.cli.subprocess.run", fail)
+    assert not launch_browser("http://127.0.0.1:8765/")
+
+
+def test_cli_browser_failure_reports_url(library: Library, monkeypatch: pytest.MonkeyPatch) -> None:
+    attempted = threading.Event()
+    echo = typer.echo
+
+    def launch(url):
+        return False
+
+    def report(message, **kwargs):
+        echo(message, **kwargs)
+        if "Could not open browser" in message:
+            attempted.set()
+
+    def run(server, sockets):
+        server.started = True
+        assert attempted.wait(timeout=3)
+
+    monkeypatch.setattr("mdreader.cli.launch_browser", launch)
+    monkeypatch.setattr("mdreader.cli.typer.echo", report)
+    monkeypatch.setattr("uvicorn.Server.run", run)
+    result = CliRunner().invoke(app, [str(library.root)])
+    assert result.exit_code == 0, result.output
+    assert "Could not open browser; visit http://127.0.0.1:8765/" in result.output
 
 
 def test_cli_accepts_multiple_roots(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
