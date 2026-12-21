@@ -2,9 +2,10 @@
 
 import os
 import socket
+import subprocess
+import sys
 import threading
 import time
-import webbrowser
 from pathlib import Path
 from typing import Annotated
 
@@ -15,6 +16,25 @@ from mdreader.files import Library
 from mdreader.server import create_app
 
 app = typer.Typer(add_completion=False)
+
+
+def launch_browser(url: str) -> bool:
+    """Open the browser without letting launcher diagnostics reach the terminal."""
+    try:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-c",
+                "import sys, webbrowser; sys.exit(0 if webbrowser.open(sys.argv[1]) else 1)",
+                url,
+            ],
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    except OSError:
+        return False
+    return result.returncode == 0
 
 
 @app.command()
@@ -53,7 +73,7 @@ def main(
             def open_browser() -> None:
                 while not server.started and not server.should_exit:
                     time.sleep(0.05)
-                if server.started and not webbrowser.open(url):
+                if server.started and not launch_browser(url):
                     typer.echo(f"Could not open browser; visit {url}", err=True)
 
             threading.Thread(target=open_browser, daemon=True).start()
