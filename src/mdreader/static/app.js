@@ -3,6 +3,7 @@ const content = document.getElementById("content");
 const status = document.getElementById("status");
 const notice = document.getElementById("notice");
 const themeNotice = document.getElementById("theme-notice");
+const paneNotice = document.getElementById("pane-notice");
 const toc = document.getElementById("toc");
 const search = document.getElementById("search");
 const searchStatus = document.getElementById("search-status");
@@ -10,6 +11,17 @@ const theme = document.getElementById("theme");
 const librarySelect = document.getElementById("library");
 const headerDocument = document.getElementById("header-document");
 const menu = document.getElementById("menu");
+const outlineToggle = document.getElementById("outline-toggle");
+const narrowScreen = window.matchMedia("(max-width: 700px)");
+const panes = {
+  files: {element: document.getElementById("sidebar"), button: menu, label: "files"},
+  outline: {element: document.getElementById("outline"), button: outlineToggle, label: "outline"},
+};
+const paneStates = {
+  desktop: {files: true, outline: false},
+  narrow: {files: false, outline: false},
+};
+let paneLayout = narrowScreen.matches ? "narrow" : "desktop";
 const textSmaller = document.getElementById("text-smaller");
 const textLarger = document.getElementById("text-larger");
 const readingWidth = document.getElementById("reading-width");
@@ -27,6 +39,66 @@ let refreshRunning = false;
 let fileSignature;
 let readerFontSize = 15;
 const collapsedHeadings = new Set();
+
+function readPaneState(layout) {
+  try {
+    const saved = localStorage.getItem(`mdreader-panes-${layout}`);
+    if (saved === null) return;
+    const state = JSON.parse(saved);
+    if (!state || typeof state.files !== "boolean" || typeof state.outline !== "boolean" ||
+        (layout === "narrow" && state.files && state.outline)) {
+      throw new Error("Invalid saved pane visibility.");
+    }
+    paneStates[layout] = state;
+  } catch (error) {
+    paneNotice.textContent = `Pane preferences unavailable: ${error.message}`;
+  }
+}
+
+function renderPanes() {
+  const state = paneStates[paneLayout];
+  for (const [name, pane] of Object.entries(panes)) {
+    const open = state[name];
+    if (!open && pane.element.contains(document.activeElement)) pane.button.focus();
+    pane.element.hidden = !open;
+    document.body.classList.toggle(`${name}-open`, open);
+    pane.button.setAttribute("aria-expanded", String(open));
+    const label = `${open ? "Hide" : "Show"} ${pane.label} pane`;
+    pane.button.setAttribute("aria-label", label);
+    pane.button.title = label;
+  }
+}
+
+function setPane(name, open) {
+  const state = paneStates[paneLayout];
+  state[name] = open;
+  if (paneLayout === "narrow" && open) {
+    state[name === "files" ? "outline" : "files"] = false;
+  }
+  renderPanes();
+  try {
+    localStorage.setItem(`mdreader-panes-${paneLayout}`, JSON.stringify(state));
+  } catch (error) {
+    paneNotice.textContent = `Pane preferences could not be saved: ${error.message}`;
+  }
+}
+
+readPaneState("desktop");
+readPaneState("narrow");
+renderPanes();
+narrowScreen.addEventListener("change", () => {
+  paneLayout = narrowScreen.matches ? "narrow" : "desktop";
+  renderPanes();
+});
+for (const [name, pane] of Object.entries(panes)) {
+  pane.button.addEventListener("click", (event) => {
+    const open = !paneStates[paneLayout][name];
+    setPane(name, open);
+    if (name === "outline" && open && event.detail === 0) {
+      pane.element.querySelector("a[href]")?.focus();
+    }
+  });
+}
 
 function setReaderFontSize(size) {
   readerFontSize = Math.min(22, Math.max(14, size));
@@ -320,15 +392,11 @@ content.addEventListener("click", (event) => {
   const section = button.closest(".reader-section");
   updateSection(section, button.getAttribute("aria-expanded") === "true");
 });
-menu.addEventListener("click", () => {
-  const open = document.body.classList.toggle("sidebar-open");
-  menu.setAttribute("aria-expanded", String(open));
-});
 document.addEventListener("click", (event) => {
-  if (window.innerWidth > 700 || !document.body.classList.contains("sidebar-open")) return;
-  if (!event.target.closest("#sidebar") && !event.target.closest("#menu")) {
-    document.body.classList.remove("sidebar-open");
-    menu.setAttribute("aria-expanded", "false");
+  if (paneLayout !== "narrow") return;
+  if (event.target.closest("#sidebar, #outline, #menu, #outline-toggle")) return;
+  for (const name of Object.keys(panes)) {
+    if (paneStates.narrow[name]) setPane(name, false);
   }
 });
 librarySelect.addEventListener("change", () => {
