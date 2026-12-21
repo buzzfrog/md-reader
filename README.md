@@ -42,15 +42,20 @@ The server binds to `127.0.0.1`, defaults to port `8765`, and opens your
 default browser unless `--no-browser` is set. Stop it with Ctrl+C. A directory
 opens its root `README.md` when available, otherwise the first Markdown file.
 For a file, its parent directory is the browsing root. Select files in the
-sidebar or follow relative Markdown links. The table of contents links to the
-current document's headings. Provide multiple paths to select between
-repositories using the sidebar. Each path is a separate root, and search,
-links, and images stay within the selected root. Files and the current
-document refresh every two seconds while the tab is visible.
+left pane or follow relative Markdown links. The right pane's outline links to
+the current document's headings. Use the labeled arrow tabs at the edges of
+the reader or panes to show or hide them. On desktop, the file pane starts
+open and the outline starts closed; on narrow screens both start closed and
+only one can be open at a time. Pane
+visibility is remembered separately for desktop and narrow screens in browser
+storage for the current server origin, including its port. Provide multiple
+paths to select between repositories using the file pane. Each path is a
+separate root, and search, links, and images stay within the selected root.
+Files and the current document refresh every two seconds while the tab is visible.
 Server startup and HTTP access logs are hidden by default. Use `--verbose` to
 display them.
 
-The sidebar search filters Markdown filenames, ignoring case, as you type. It
+The file pane search filters Markdown filenames, ignoring case, as you type. It
 does not search document contents or directory names. The file list updates as
 files change. Markdown files inside dot-prefixed directories and `node_modules`
 directories are omitted from the file list.
@@ -58,7 +63,7 @@ directories are omitted from the file list.
 Use the reading controls above a document to adjust text size and width, or
 collapse and expand sections from their headings or with the all-sections
 buttons. Selecting a heading from the page outline expands its section as
-needed. The page outline remains available in the sidebar for quick navigation.
+needed. The page outline is available in the right pane for quick navigation.
 The theme button saves your light or dark preference in browser storage for
 the current server origin, including its port.
 

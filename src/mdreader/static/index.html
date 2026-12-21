@@ -11,20 +11,25 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <button id="menu" class="icon-button menu-button" type="button" aria-label="Toggle sidebar" aria-expanded="true">
-        <span></span><span></span>
-      </button>
       <div class="brand-mark" aria-hidden="true">M</div>
       <strong>Markdown Reader</strong>
     </div>
     <div class="header-document" id="header-document" aria-live="polite">Loading...</div>
-    <button id="theme" class="theme-button" type="button" aria-pressed="false">
-      <span class="theme-icon" aria-hidden="true"></span>
-      <span class="theme-label">Dark</span>
-    </button>
+    <div class="header-actions">
+      <button id="theme" class="theme-button" type="button" aria-pressed="false">
+        <span class="theme-icon" aria-hidden="true"></span>
+        <span class="theme-label">Dark</span>
+      </button>
+    </div>
   </header>
+  <button id="menu" class="pane-toggle" type="button" aria-label="Hide files pane" aria-controls="sidebar" aria-expanded="true" title="Hide files pane">
+    <span class="pane-arrow" aria-hidden="true"></span><span class="pane-label" aria-hidden="true">Files</span>
+  </button>
+  <button id="outline-toggle" class="pane-toggle" type="button" aria-label="Show outline pane" aria-controls="outline" aria-expanded="false" title="Show outline pane">
+    <span class="pane-arrow" aria-hidden="true"></span><span class="pane-label" aria-hidden="true">Outline</span>
+  </button>
   <div class="layout">
-    <aside id="sidebar">
+    <aside id="sidebar" aria-label="Files">
       <label id="library-label" for="library" hidden>Repository</label>
       <select id="library" hidden></select>
       <form id="search-form" class="search-form" role="search">
@@ -39,15 +44,12 @@
         <h2>Files</h2>
         <nav id="files" aria-label="Markdown files"></nav>
       </section>
-      <section class="sidebar-section toc-section">
-        <h2>On this page</h2>
-        <nav id="toc" aria-label="Table of contents"></nav>
-      </section>
     </aside>
     <main>
       <p id="status" class="loading-status" role="status">Loading document...</p>
       <p id="notice" role="status"></p>
       <p id="theme-notice" role="status"></p>
+      <p id="pane-notice" role="status"></p>
       <div id="reading-controls" class="reading-controls" role="group" aria-label="Reading controls">
         <button id="text-smaller" type="button" aria-label="Decrease text size" title="Decrease text size">A-</button>
         <button id="text-larger" type="button" aria-label="Increase text size" title="Increase text size">A+</button>
@@ -58,6 +60,12 @@
       </div>
       <article id="content" class="syntax"></article>
     </main>
+    <aside id="outline" aria-label="Page outline" hidden>
+      <section class="sidebar-section">
+        <h2>On this page</h2>
+        <nav id="toc" aria-label="Table of contents"></nav>
+      </section>
+    </aside>
   </div>
 </body>
 </html>
